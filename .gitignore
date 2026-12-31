@@ -1,0 +1,7 @@
+.DS_Store
+.build/
+.swiftpm/
+xcuserdata/
+DerivedData/
+Example/.env
+Example/node_modules/

@@ -1,0 +1,67 @@
+# Lynq for iOS
+
+Show Lynq's hosted checkout in your iOS app. The form opens in a bottom sheet
+that is as tall as the form, and you get one result when it closes. Card
+details stay inside the Lynq checkout page; your app never sees them.
+
+Requires iOS 16 or later.
+
+## Install
+
+In Xcode, choose **File → Add Package Dependencies…**, enter this repository's
+URL and add the `Lynq` library to your app target.
+
+## Show the checkout
+
+Your server creates a payment intent with your secret key and returns its
+client secret to the app. Keep the secret key on your server; the app needs only
+your publishable key and the client secret.
+
+```swift
+import Lynq
+import SwiftUI
+
+struct CartView: View {
+    @State private var checkout: LynqCheckout?
+
+    var body: some View {
+        Button("Checkout") {
+            Task {
+                let clientSecret = try await myServer.createPaymentIntent()
+                checkout = try LynqCheckout(publicKey: "pk_test_…", clientSecret: clientSecret)
+            }
+        }
+        .lynqCheckout(item: $checkout) { result in
+            switch result {
+            case .succeeded(let payment):  showOrderPlaced(payment.paymentIntentId)
+            case .processing(let payment): showOrderPending(payment.paymentIntentId)
+            case .canceled:                break
+            case .failed(let error):       showError(error.message)
+            }
+        }
+    }
+}
+```
+
+In UIKit, present `LynqCheckoutViewController(checkout:onCompletion:)` modally.
+
+Fulfil orders from your verified webhook, not from the result in the app.
+
+## Options
+
+- `locale`: `.auto` (default, follows the device), `.hy`, `.ru` or `.en`.
+- `appearance`: `theme`, `labels`, `colorPrimary`, `colorBackground`,
+  `colorText`, `colorBorder`, `colorDanger` and `borderRadius`, the same as
+  Lynq.js. An invalid entry is ignored; with a test key the SDK logs why.
+
+## Demo app
+
+`Example/` holds a demo shop app and the small server it gets payment intents
+from.
+
+1. Copy `Example/.env.example` to `Example/.env` and fill in your test-mode keys.
+2. Run `node Example/server.mjs`.
+3. Open `Example/LynqDemo.xcodeproj` and run it on an iPhone simulator.
+
+Test cards: any card succeeds, `4000 0000 0000 0002` is declined and
+`4000 0000 0000 9995` stays processing.
