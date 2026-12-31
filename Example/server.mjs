@@ -10,6 +10,7 @@ const {
   LYNQ_PUBLISHABLE_KEY,
   LYNQ_API_URL = 'https://api.lynq.am/api',
   LYNQ_CHECKOUT_URL,
+  HOST = '127.0.0.1',
 } = process.env;
 if (!LYNQ_SECRET_KEY?.startsWith('sk_test_') || !LYNQ_PUBLISHABLE_KEY?.startsWith('pk_test_')) {
   console.error('Put test-mode keys in Example/.env (see .env.example).');
@@ -63,6 +64,6 @@ createServer(async (req, res) => {
       checkoutURL: LYNQ_CHECKOUT_URL ?? null,
     }),
   );
-}).listen(PORT, '127.0.0.1', () => {
-  console.log(`Demo server on http://127.0.0.1:${PORT}`);
+}).listen(PORT, HOST, () => {
+  console.log(`Demo server on http://${HOST}:${PORT}`);
 });

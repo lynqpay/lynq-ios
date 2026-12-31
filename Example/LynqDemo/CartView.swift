@@ -10,7 +10,14 @@ struct CartView: View {
     @State private var placedOrder: LynqPayment?
     @State private var message: String?
 
-    private static let server = URL(string: "http://127.0.0.1:4242")!
+    private static let server: URL = {
+        #if targetEnvironment(simulator)
+            let host = "127.0.0.1"
+        #else
+            let host = Bundle.main.object(forInfoDictionaryKey: "DemoServerHost") as? String ?? "127.0.0.1"
+        #endif
+        return URL(string: "http://\(host):4242")!
+    }()
     private static let appearance = LynqAppearance(colorPrimary: "#1d1d1f", borderRadius: "12px")
 
     var body: some View {

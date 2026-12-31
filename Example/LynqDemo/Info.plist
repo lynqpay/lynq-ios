@@ -2,6 +2,10 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>DemoServerHost</key>
+	<string>$(DEMO_SERVER_HOST)</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>The demo gets its payments from the demo server on your Mac.</string>
 	<!-- The demo server and a local checkout build run over plain http on this Mac. -->
 	<key>NSAppTransportSecurity</key>
 	<dict>

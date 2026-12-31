@@ -12,6 +12,7 @@
 
 /* Begin PBXFileReference section */
 		A10000000000000000000003 /* LynqDemo.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = LynqDemo.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A10000000000000000000014 /* Demo.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Demo.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -50,6 +51,7 @@
 		A10000000000000000000007 = {
 			isa = PBXGroup;
 			children = (
+				A10000000000000000000014 /* Demo.xcconfig */,
 				A10000000000000000000005 /* LynqDemo */,
 				A10000000000000000000008 /* Products */,
 			);
@@ -173,6 +175,7 @@
 		};
 		A10000000000000000000012 /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = A10000000000000000000014 /* Demo.xcconfig */;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
@@ -192,6 +195,7 @@
 		};
 		A10000000000000000000013 /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = A10000000000000000000014 /* Demo.xcconfig */;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;

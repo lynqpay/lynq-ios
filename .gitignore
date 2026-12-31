@@ -3,5 +3,7 @@
 .swiftpm/
 xcuserdata/
 DerivedData/
-Example/.env
+Example/.env*
+!Example/.env.example
+Example/Local.xcconfig
 Example/node_modules/

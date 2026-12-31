@@ -82,5 +82,18 @@ from.
 2. Run `node Example/server.mjs`.
 3. Open `Example/LynqDemo.xcodeproj` and run it on an iPhone simulator.
 
+To run it on an iPhone on the same Wi-Fi:
+
+1. Set `HOST=0.0.0.0` in `Example/.env` and restart the server.
+2. Create `Example/Local.xcconfig` with your Mac's name and your Apple team:
+
+   ```
+   DEMO_SERVER_HOST = Your-Mac.local
+   DEVELOPMENT_TEAM = ABCDE12345
+   ```
+
+3. Turn on Developer Mode on the iPhone, choose it in Xcode and run. Allow
+   Local Network access when the app asks.
+
 Test cards: any card succeeds, `4000 0000 0000 0002` is declined and
 `4000 0000 0000 9995` stays processing.

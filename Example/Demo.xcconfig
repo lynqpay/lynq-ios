@@ -1,0 +1,5 @@
+// Where the app finds the demo server. The Simulator shares this Mac's network;
+// for an iPhone, set your Mac's name in Local.xcconfig (see README.md).
+DEMO_SERVER_HOST = 127.0.0.1
+
+#include? "Local.xcconfig"
