@@ -19,6 +19,9 @@ public final class LynqCheckoutViewController: UIViewController {
     static let initializationTimeout: TimeInterval = 15
     /// How long a successful payment stays on screen before the sheet closes.
     static let successDisplayDuration: TimeInterval = 1.2
+    /// UIKit takes the bottom safe area out of a shorter detent instead of
+    /// adding it, which cut off a one-line message.
+    static let minimumHeight: CGFloat = 120
 
     private let checkout: LynqCheckout
     private let onCompletion: (LynqCheckoutResult) -> Void
@@ -130,7 +133,7 @@ public final class LynqCheckoutViewController: UIViewController {
     private func sheetHeight(maximum: CGFloat) -> CGFloat {
         let bottom = max(0, keyboardHeight - view.safeAreaInsets.bottom)
         let content = formHeight ?? SkeletonView.height
-        return min(headerHeight + content + bottom, maximum)
+        return min(max(headerHeight + content + bottom, Self.minimumHeight), maximum)
     }
 
     private func updateSheetHeight(animated: Bool = true) {
