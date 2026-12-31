@@ -24,7 +24,8 @@ public final class LynqCheckoutViewController: UIViewController {
     private let onCompletion: (LynqCheckoutResult) -> Void
     private let logger = Logger(subsystem: "am.lynq.sdk", category: "checkout")
 
-    private var webView: WKWebView!
+    private let page: CheckoutPage
+    private var webView: WKWebView { page.webView }
     private let skeleton = SkeletonView()
     private let closeButton = UIButton(type: .system)
     /// Room above the form for the close button in the top-right corner.
@@ -32,7 +33,6 @@ public final class LynqCheckoutViewController: UIViewController {
 
     private var formHeight: CGFloat?
     private var keyboardHeight: CGFloat = 0
-    private var handshakeDone = false
     private var initialized = false
     private var outcome: LynqCheckoutResult?
     private var delivered = false
@@ -41,6 +41,7 @@ public final class LynqCheckoutViewController: UIViewController {
     public init(checkout: LynqCheckout, onCompletion: @escaping (LynqCheckoutResult) -> Void) {
         self.checkout = checkout
         self.onCompletion = onCompletion
+        page = CheckoutPage.take(checkout.checkoutURL)
         super.init(nibName: nil, bundle: nil)
         modalPresentationStyle = .pageSheet
         if let sheet = sheetPresentationController {
@@ -65,21 +66,6 @@ public final class LynqCheckoutViewController: UIViewController {
         view.backgroundColor = Self.background(for: checkout.appearance.theme)
         overrideUserInterfaceStyle = checkout.appearance.theme == .dark ? .dark : .light
 
-        let contentController = WKUserContentController()
-        contentController.addScriptMessageHandler(
-            WeakMessageHandler(self), contentWorld: .page, name: "lynq")
-        let configuration = WKWebViewConfiguration()
-        configuration.userContentController = contentController
-        configuration.websiteDataStore = .nonPersistent()
-
-        webView = WKWebView(frame: .zero, configuration: configuration)
-        webView.navigationDelegate = self
-        webView.uiDelegate = self
-        webView.isOpaque = false
-        webView.backgroundColor = .clear
-        webView.scrollView.backgroundColor = .clear
-        webView.scrollView.bounces = false
-        webView.scrollView.contentInsetAdjustmentBehavior = .never
         webView.alpha = 0
 
         closeButton.setImage(
@@ -91,7 +77,7 @@ public final class LynqCheckoutViewController: UIViewController {
         closeButton.accessibilityLabel = "Close"
         closeButton.addTarget(self, action: #selector(closeTapped), for: .touchUpInside)
 
-        for subview in [webView!, skeleton, closeButton] as [UIView] {
+        for subview in [webView, skeleton, closeButton] as [UIView] {
             subview.translatesAutoresizingMaskIntoConstraints = false
             view.addSubview(subview)
         }
@@ -126,7 +112,9 @@ public final class LynqCheckoutViewController: UIViewController {
             [weak self] _ in
             MainActor.assumeIsolated { self?.initializationTimedOut() }
         }
-        webView.load(URLRequest(url: checkout.checkoutURL))
+        page.onMessage = { [weak self] in self?.handle($0) }
+        page.onFailure = { [weak self] in self?.fail($0) }
+        page.open(clientSecret: checkout.clientSecret)
     }
 
     public override func viewDidDisappear(_ animated: Bool) {
@@ -166,24 +154,18 @@ public final class LynqCheckoutViewController: UIViewController {
 
     // MARK: - Messages from the page
 
-    fileprivate func handle(_ message: WKScriptMessage) -> Any? {
-        guard message.frameInfo.isMainFrame, isCheckoutOrigin(message.frameInfo.securityOrigin),
-            let decoded = CheckoutMessage(body: message.body)
-        else { return nil }
-
-        switch decoded {
+    private func handle(_ message: CheckoutMessage) {
+        switch message {
         case .helloRequest:
-            guard !handshakeDone else { return nil }
-            handshakeDone = true
-            return ["clientSecret": checkout.clientSecret, "sdkVersion": Self.sdkVersion]
+            break  // Answered by the page.
 
         case .ready(let height):
-            guard !initialized else { return nil }
+            guard !initialized else { return }
             initialized = true
             reveal(height: height)
 
         case .initFailed(let height, let error):
-            guard !initialized else { return nil }
+            guard !initialized else { return }
             initialized = true
             // The form shows the customer what went wrong; the merchant hears
             // about it when the sheet closes.
@@ -192,7 +174,7 @@ public final class LynqCheckoutViewController: UIViewController {
             reveal(height: height)
 
         case .resize(let height):
-            guard initialized else { return nil }
+            guard initialized else { return }
             formHeight = height
             updateSheetHeight()
 
@@ -207,13 +189,6 @@ public final class LynqCheckoutViewController: UIViewController {
             case .requiresPaymentMethod: break
             }
         }
-        return nil
-    }
-
-    private func isCheckoutOrigin(_ origin: WKSecurityOrigin) -> Bool {
-        let expected = checkout.baseURL
-        return origin.protocol == expected.scheme && origin.host == expected.host
-            && origin.port == (expected.port ?? 0)
     }
 
     private func reveal(height: Double) {
@@ -243,7 +218,8 @@ public final class LynqCheckoutViewController: UIViewController {
 
     private func fail(_ error: LynqError) {
         timeout?.invalidate()
-        outcome = .failed(error)
+        // A payment that already went through stays that way.
+        if outcome == nil { outcome = .failed(error) }
         logger.error("\(error.message, privacy: .public)")
         dismiss(animated: true)
     }
@@ -260,6 +236,13 @@ public final class LynqCheckoutViewController: UIViewController {
         onCompletion(result)
     }
 
+    /// Closes the sheet for the merchant, unless a payment is being made: its
+    /// outcome is still to come, and closing would report a cancellation.
+    func closeUnlessPaying() {
+        guard !isModalInPresentation else { return }
+        dismiss(animated: true)
+    }
+
     @objc private func closeTapped() {
         dismiss(animated: true)
     }
@@ -271,69 +254,6 @@ public final class LynqCheckoutViewController: UIViewController {
     }
 }
 
-// MARK: - Navigation
-
-extension LynqCheckoutViewController: WKNavigationDelegate, WKUIDelegate {
-    public func webView(
-        _ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
-        decisionHandler: @escaping (WKNavigationActionPolicy) -> Void
-    ) {
-        // Frames inside the form (the bank's 3-D Secure page) may go anywhere
-        // the checkout sends them. The sheet itself only ever shows checkout.
-        guard action.targetFrame?.isMainFrame == true else { return decisionHandler(.allow) }
-        if let url = action.request.url, Self.samePage(url, checkout.checkoutURL) {
-            return decisionHandler(.allow)
-        }
-        if let url = action.request.url, ["http", "https"].contains(url.scheme) {
-            UIApplication.shared.open(url)
-        }
-        decisionHandler(.cancel)
-    }
-
-    /// Links that open a new window, such as "Secured by Lynq", go to Safari.
-    public func webView(
-        _ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
-        for action: WKNavigationAction, windowFeatures: WKWindowFeatures
-    ) -> WKWebView? {
-        if let url = action.request.url, url.scheme == "https" {
-            UIApplication.shared.open(url)
-        }
-        return nil
-    }
-
-    public func webView(
-        _ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error
-    ) {
-        guard !initialized else { return }
-        fail(LynqError(.checkoutTimeout, "The checkout form could not be loaded.", retryable: true))
-    }
-
-    public func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
-        // Anything typed is gone with the process, and a payment may be in
-        // flight, so the merchant must check its status rather than retry.
-        fail(LynqError(.checkoutUnavailable, "The checkout stopped unexpectedly.", retryable: false))
-    }
-
-    static func samePage(_ a: URL, _ b: URL) -> Bool {
-        a.scheme == b.scheme && a.host == b.host && a.port == b.port && a.path == b.path
-    }
-}
-
 extension UISheetPresentationController.Detent.Identifier {
     static let lynqContent = Self("am.lynq.content")
-}
-
-/// WKUserContentController retains its handlers; this keeps it from retaining
-/// the controller.
-private final class WeakMessageHandler: NSObject, WKScriptMessageHandlerWithReply {
-    weak var target: LynqCheckoutViewController?
-
-    init(_ target: LynqCheckoutViewController) { self.target = target }
-
-    func userContentController(
-        _ controller: WKUserContentController, didReceive message: WKScriptMessage,
-        replyHandler: @escaping @MainActor @Sendable (Any?, String?) -> Void
-    ) {
-        replyHandler(target?.handle(message), nil)
-    }
 }

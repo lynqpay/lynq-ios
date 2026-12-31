@@ -47,6 +47,25 @@ In UIKit, present `LynqCheckoutViewController(checkout:onCompletion:)` modally.
 
 Fulfil orders from your verified webhook, not from the result in the app.
 
+## Open the sheet faster
+
+Load the form in the background where the customer is about to pay, such as the
+cart. Use the same key, locale and appearance as the checkout itself.
+
+```swift
+.task { LynqCheckout.preload(publicKey: "pk_test_…") }
+```
+
+This creates no payment. A loaded form is used once, so call it again after a
+checkout closes. If you skip it, the sheet loads the form when it opens.
+
+## When the checkout cannot start
+
+If the form cannot be loaded, the sheet closes and you get `.failed` with
+`CHECKOUT_TIMEOUT`; show your own message. If the form loads but cannot take a
+payment, it tells the customer, and you get `.failed` when they close it. Check
+`error.retryable` before offering to try again.
+
 ## Options
 
 - `locale`: `.auto` (default, follows the device), `.hy`, `.ru` or `.en`.

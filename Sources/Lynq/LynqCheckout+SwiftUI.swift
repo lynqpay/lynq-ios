@@ -4,7 +4,9 @@ extension View {
     /// Shows Lynq checkout in a bottom sheet while `item` is non-nil.
     ///
     /// Set `item` to a ``LynqCheckout`` to open the sheet. When the sheet
-    /// closes, `item` returns to nil and `onCompletion` runs once.
+    /// closes, `item` returns to nil and `onCompletion` runs once. Setting
+    /// `item` to nil yourself closes the sheet, except while a payment is being
+    /// made.
     public func lynqCheckout(
         item: Binding<LynqCheckout?>,
         onCompletion: @escaping (LynqCheckoutResult) -> Void
@@ -23,7 +25,11 @@ private struct CheckoutPresenter: UIViewControllerRepresentable {
 
     func updateUIViewController(_ host: UIViewController, context: Context) {
         let coordinator = context.coordinator
-        guard let checkout = item, coordinator.presentedID != checkout.id else { return }
+        guard let checkout = item else {
+            coordinator.controller?.closeUnlessPaying()
+            return
+        }
+        guard coordinator.presentedID != checkout.id else { return }
         coordinator.presentedID = checkout.id
 
         let controller = LynqCheckoutViewController(checkout: checkout) { result in
@@ -31,6 +37,7 @@ private struct CheckoutPresenter: UIViewControllerRepresentable {
             item = nil
             onCompletion(result)
         }
+        coordinator.controller = controller
         DispatchQueue.main.async {
             host.present(controller, animated: true)
         }
@@ -40,5 +47,6 @@ private struct CheckoutPresenter: UIViewControllerRepresentable {
 
     final class Coordinator {
         var presentedID: UUID?
+        weak var controller: LynqCheckoutViewController?
     }
 }

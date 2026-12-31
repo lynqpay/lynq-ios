@@ -40,6 +40,47 @@ public struct LynqCheckout: Identifiable {
         locale: Locale = .auto,
         appearance: LynqAppearance = LynqAppearance()
     ) throws {
+        let key = try Self.validated(publicKey: publicKey)
+        guard clientSecret.wholeMatch(of: #/pi_[A-Za-z0-9]+_secret_[A-Za-z0-9]+/#) != nil else {
+            throw LynqError(
+                .configError, "clientSecret must be the client secret of a payment intent (pi_…_secret_…).")
+        }
+        self.publicKey = key
+        self.clientSecret = clientSecret
+        self.locale = locale
+        self.appearance = appearance
+    }
+
+    /// Loads the checkout form in the background, so the sheet opens faster.
+    ///
+    /// Call it where the customer is about to pay, such as the cart, with the
+    /// same key, locale and appearance as the checkout itself. It creates no
+    /// payment. One loaded form is kept, for one checkout, for up to 30 minutes;
+    /// without it the sheet simply loads the form when it opens.
+    @MainActor
+    public static func preload(
+        publicKey: String,
+        locale: Locale = .auto,
+        appearance: LynqAppearance = LynqAppearance()
+    ) {
+        preload(publicKey: publicKey, locale: locale, appearance: appearance, checkoutBaseURL: nil)
+    }
+
+    /// The same for a locally running hosted-checkout build. Not public API.
+    @MainActor
+    @_spi(LynqInternal) public static func preload(
+        publicKey: String, locale: Locale = .auto, appearance: LynqAppearance = LynqAppearance(),
+        checkoutBaseURL: URL?
+    ) {
+        // A bad key is reported when the checkout is created.
+        guard let key = try? validated(publicKey: publicKey) else { return }
+        CheckoutPage.preload(
+            pageURL(
+                base: baseURL(override: checkoutBaseURL), publicKey: key, locale: locale,
+                appearance: appearance))
+    }
+
+    private static func validated(publicKey: String) throws -> String {
         let key = publicKey.trimmingCharacters(in: .whitespacesAndNewlines)
         if key.hasPrefix("sk_") {
             throw LynqError(
@@ -53,14 +94,7 @@ public struct LynqCheckout: Identifiable {
             throw LynqError(
                 .configError, "publicKey must be a Lynq publishable key in the form pk_test_… or pk_live_…")
         }
-        guard clientSecret.wholeMatch(of: #/pi_[A-Za-z0-9]+_secret_[A-Za-z0-9]+/#) != nil else {
-            throw LynqError(
-                .configError, "clientSecret must be the client secret of a payment intent (pi_…_secret_…).")
-        }
-        self.publicKey = key
-        self.clientSecret = clientSecret
-        self.locale = locale
-        self.appearance = appearance
+        return key
     }
 
     static let productionURL = URL(string: "https://checkout.lynq.am/index.html")!
@@ -68,7 +102,15 @@ public struct LynqCheckout: Identifiable {
     /// The page to load. The client secret is never part of it: it reaches the
     /// page through the handshake.
     var checkoutURL: URL {
-        var components = URLComponents(url: baseURL, resolvingAgainstBaseURL: false)!
+        Self.pageURL(
+            base: Self.baseURL(override: checkoutBaseURL), publicKey: publicKey, locale: locale,
+            appearance: appearance)
+    }
+
+    private static func pageURL(
+        base: URL, publicKey: String, locale: Locale, appearance: LynqAppearance
+    ) -> URL {
+        var components = URLComponents(url: base, resolvingAgainstBaseURL: false)!
         var fragment = URLComponents()
         fragment.queryItems =
             [
@@ -79,12 +121,12 @@ public struct LynqCheckout: Identifiable {
         return components.url!
     }
 
-    var baseURL: URL {
+    private static func baseURL(override: URL?) -> URL {
         #if DEBUG
-            if let checkoutBaseURL, ["localhost", "127.0.0.1"].contains(checkoutBaseURL.host) {
-                return checkoutBaseURL
+            if let override, ["localhost", "127.0.0.1"].contains(override.host) {
+                return override
             }
         #endif
-        return Self.productionURL
+        return productionURL
     }
 }

@@ -10,6 +10,9 @@ struct CartView: View {
     @State private var placedOrder: LynqPayment?
     @State private var message: String?
 
+    private static let server = URL(string: "http://127.0.0.1:4242")!
+    private static let appearance = LynqAppearance(colorPrimary: "#1d1d1f", borderRadius: "12px")
+
     var body: some View {
         ZStack {
             Color.white.ignoresSafeArea()
@@ -33,6 +36,8 @@ struct CartView: View {
                 message = error.message
             }
         }
+        // Again after each checkout, because a loaded form is used once.
+        .task(id: checkout == nil) { if checkout == nil { await preloadCheckout() } }
         .alert("Checkout unavailable", isPresented: .constant(message != nil)) {
             Button("OK") { message = nil }
         } message: {
@@ -108,13 +113,24 @@ struct CartView: View {
         }
     }
 
+    /// Loads the form while the customer looks at the bag.
+    private func preloadCheckout() async {
+        let url = Self.server.appendingPathComponent("config")
+        guard let (data, _) = try? await URLSession.shared.data(from: url),
+            let config = try? JSONDecoder().decode(DemoConfig.self, from: data)
+        else { return }
+        LynqCheckout.preload(
+            publicKey: config.publicKey, appearance: Self.appearance,
+            checkoutBaseURL: config.checkoutURL.flatMap(URL.init(string:)))
+    }
+
     /// Asks the shop's server for a payment intent, then opens Lynq checkout.
     private func startCheckout() {
         loading = true
         Task {
             defer { loading = false }
             do {
-                var request = URLRequest(url: URL(string: "http://127.0.0.1:4242/payment-intents")!)
+                var request = URLRequest(url: Self.server.appendingPathComponent("payment-intents"))
                 request.httpMethod = "POST"
                 let (data, _) = try await URLSession.shared.data(for: request)
                 let session = try JSONDecoder().decode(DemoSession.self, from: data)
@@ -122,7 +138,7 @@ struct CartView: View {
                 var checkout = try LynqCheckout(
                     publicKey: session.publicKey,
                     clientSecret: session.clientSecret,
-                    appearance: LynqAppearance(colorPrimary: "#1d1d1f", borderRadius: "12px")
+                    appearance: Self.appearance
                 )
                 checkout.checkoutBaseURL = session.checkoutURL.flatMap(URL.init(string:))
                 self.checkout = checkout
@@ -277,6 +293,11 @@ private struct PressStyle: ButtonStyle {
             .scaleEffect(configuration.isPressed ? 0.96 : 1)
             .animation(.spring(response: 0.3, dampingFraction: 1), value: configuration.isPressed)
     }
+}
+
+private struct DemoConfig: Decodable {
+    let publicKey: String
+    let checkoutURL: String?
 }
 
 private struct DemoSession: Decodable {

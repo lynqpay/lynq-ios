@@ -68,7 +68,7 @@ enum CheckoutMessage: Equatable {
                 .checkoutSessionUnavailable,
                 "The Payment Intent can no longer be paid. Check its status on your server.")
         case "config_error": return unavailable("The publishable key or client secret is missing or malformed.")
-        case "auth_error": return unavailable("The publishable key was rejected.")
+        case "auth_error": return unavailable("The publishable key or client secret was rejected.")
         case "no_payment_methods": return unavailable("No payment methods are enabled for this account.")
         case "network_error": return unavailable("The checkout could not reach the Lynq API.")
         case "api_error": return unavailable("The Lynq API returned an error.")

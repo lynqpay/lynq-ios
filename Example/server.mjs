@@ -19,6 +19,18 @@ if (!LYNQ_SECRET_KEY?.startsWith('sk_test_') || !LYNQ_PUBLISHABLE_KEY?.startsWit
 const PORT = 4242;
 
 createServer(async (req, res) => {
+  // What the app needs to preload the form. A real app has its publishable key
+  // built in.
+  if (req.method === 'GET' && req.url === '/config') {
+    res.writeHead(200, { 'Content-Type': 'application/json' }).end(
+      JSON.stringify({
+        publicKey: LYNQ_PUBLISHABLE_KEY,
+        checkoutURL: LYNQ_CHECKOUT_URL ?? null,
+      }),
+    );
+    return;
+  }
+
   if (req.method !== 'POST' || req.url !== '/payment-intents') {
     res.writeHead(404).end();
     return;
