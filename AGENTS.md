@@ -16,8 +16,8 @@ Scripts/test.sh   # unit tests on an iPhone simulator, then builds the demo app
 simulator; with "My Mac", `import UIKit` fails.
 
 Run it before calling a change done. Then open the sheet in the demo: layout,
-the keyboard and the web page are not covered by unit tests. `README.md` explains
-how to run the demo.
+the keyboard and the web page are not covered by unit tests. `Example/README.md`
+explains how to run it.
 
 ## Structure
 
@@ -28,17 +28,45 @@ how to run the demo.
 - `Sources/Lynq/LynqCheckoutViewController.swift`: the sheet, its height and
   closing, and the one result.
 - `Sources/Lynq/CheckoutMessage.swift`: decodes messages from the page.
+- `README.md` is for merchants: what it does and how to start. Details live in the
+  docs; notes for working on this repository go here or in `Example/README.md`.
 - `Example/`: the demo shop and `server.mjs`, which creates its payments.
 
 ## Coding principles
+- Build only what the task asks for. No speculative abstractions, options, or
+  config for hypothetical future needs (YAGNI). If it isn't used now, don't write it.
+- Prefer the smallest change that works. Don't refactor or "improve" unrelated code.
+- No defensive scaffolding unless asked: no try/catch that just rethrows, no
+  validation for inputs that can't occur, no fallbacks for cases that don't exist.
+- Don't add comments that restate the code. Comment only non-obvious "why".
+- Match the surrounding style. Reuse existing helpers before adding new ones.
+- No new dependencies. The zero-dependency footprint is deliberate: this code
+  runs inside other companies' apps.
 
-- Build only what the task asks for. No options or abstractions for needs that
-  do not exist yet.
-- Prefer the smallest change that works. Match the surrounding style.
-- Comment only a non-obvious "why".
-- No dependencies. This code runs inside other companies' apps.
-- Check Apple's documentation or the SDK headers before relying on UIKit or
-  WebKit behaviour, for every iOS version from 16 up.
+## Keep it simple
+- Pick the simplest design that meets today's requirement. Obvious beats
+  clever; specific beats general (KISS, YAGNI).
+- Use a framework or library the way its docs show. Don't work around it: no
+  rewriting request objects, no rebuilding a library's URLs or formats by hand,
+  no re-implementing what it already provides. If a comment has to explain a
+  workaround, look for the intended way first.
+- Remove what stops being used in the same change: dead branches, unused
+  fields, one-off scripts once they have run.
+- Before finishing, review the change as a reviewer would: could it be smaller
+  or use less code? If so, make it so.
+- Until the first release there is nothing to stay backward compatible with:
+  rename, move or remove things outright, with no deprecated aliases or "both
+  work" fallbacks. After it, a public change can break merchants' apps.
+
+## Check the docs first
+- Before suggesting or writing code that uses UIKit, SwiftUI, WebKit or Xcode,
+  read Apple's documentation and follow the documented pattern.
+- Prefer version-matched sources: the SDK headers in the installed Xcode, then
+  Apple's website. Not memory, not blog posts.
+- Check the behaviour for every iOS version from 16 up; sheets and the keyboard
+  differ between them.
+- When the docs don't cover a case, say so, confirm the behaviour on a
+  simulator, and note that reliance in a comment.
 
 ## Public API rules
 
