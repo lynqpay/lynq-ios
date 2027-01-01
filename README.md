@@ -4,7 +4,7 @@ Show Lynq's hosted checkout in your iOS app. The form opens in a bottom sheet
 that is as tall as the form, and you get one result when it closes. Card
 details stay inside the Lynq checkout page; your app never sees them.
 
-Requires iOS 16 or later.
+Requires iOS 16 or later. Full guide: [docs.lynq.am](https://docs.lynq.am/build/ios-sdk).
 
 ## Install
 
@@ -97,6 +97,11 @@ To run it on an iPhone on the same Wi-Fi:
 
 Test cards: any card succeeds, `4000 0000 0000 0002` is declined and
 `4000 0000 0000 9995` stays processing.
+
+## Help
+
+Questions or bugs: [support@lynq.am](mailto:support@lynq.am). Report security problems
+there too, not in a public issue.
 
 ## License
 
