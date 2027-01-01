@@ -72,10 +72,6 @@ Two rules keep payments safe:
 
 The [integration guide](https://docs.lynq.am/build/ios-sdk) covers results and errors, preloading, appearance and test cards.
 
-## Selling digital goods
-
-Apple generally requires In-App Purchase for digital content used inside your app. Use Lynq for physical goods and for services used outside it. See Apple's [review guidelines](https://developer.apple.com/app-store/review/guidelines/#payments).
-
 ## Help
 
 Email [support@lynq.am](mailto:support@lynq.am). To report a security problem, see [SECURITY.md](SECURITY.md).
