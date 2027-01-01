@@ -1,21 +1,41 @@
 # Lynq for iOS
 
-Show Lynq's hosted checkout in your iOS app. The form opens in a bottom sheet
-that is as tall as the form, and you get one result when it closes. Card
-details stay inside the Lynq checkout page; your app never sees them.
+Accept payments in your iPhone app with [Lynq](https://lynq.am). The SDK opens a ready-made payment form in a bottom sheet over your app and tells you how the payment ended.
 
-Requires iOS 16 or later. Full guide: [docs.lynq.am](https://docs.lynq.am/build/ios-sdk).
+**[Integration guide](https://docs.lynq.am/build/ios-sdk)** · [Get test keys](https://dashboard.lynq.am/signup) · [Try the form](https://demo.lynq.am)
+
+![A shop's bag, the Lynq payment sheet with a card filled in, and the shop's confirmation screen](.github/images/checkout.png)
+
+> [!NOTE]
+> Lynq is in test mode. You can build and test your whole integration now; live payments are not available yet.
+
+## Features
+
+- **Ready-made form.** Card entry, checks, error messages and the payment itself are built in.
+- **Card details stay with Lynq.** They are entered on Lynq's own page, so they never reach your app or your server.
+- **Fits your app.** Set the colours, corner radius, labels, and light or dark theme.
+- **Armenian, Russian and English.** The form follows the customer's device, or the language you choose.
+- **Opens fast.** Preload the form while the customer looks at the cart.
+- **Small.** SwiftUI and UIKit, with no other dependencies.
+
+## Requirements
+
+- iOS 16 or later
+- A server that creates [Payment Intents](https://docs.lynq.am/build/payment-intents) with your secret key
 
 ## Install
 
-In Xcode, choose **File → Add Package Dependencies…**, enter this repository's
-URL and add the `Lynq` library to your app target.
+In Xcode, choose **File → Add Package Dependencies…** and enter:
 
-## Show the checkout
+```
+https://github.com/lynqpay/lynq-ios
+```
 
-Your server creates a payment intent with your secret key and returns its
-client secret to the app. Keep the secret key on your server; the app needs only
-your publishable key and the client secret.
+Add the **Lynq** library to your app target.
+
+## Quick start
+
+Get a client secret from your server, then set `checkout` to open the sheet:
 
 ```swift
 import Lynq
@@ -25,10 +45,10 @@ struct CartView: View {
     @State private var checkout: LynqCheckout?
 
     var body: some View {
-        Button("Checkout") {
+        Button("Check out") {
             Task {
-                let clientSecret = try await myServer.createPaymentIntent()
-                checkout = try LynqCheckout(publicKey: "pk_test_…", clientSecret: clientSecret)
+                let clientSecret = try await createPaymentIntent() // Your server
+                checkout = try LynqCheckout(publicKey: "pk_test_...", clientSecret: clientSecret)
             }
         }
         .lynqCheckout(item: $checkout) { result in
@@ -36,72 +56,29 @@ struct CartView: View {
             case .succeeded(let payment):  showOrderPlaced(payment.paymentIntentId)
             case .processing(let payment): showOrderPending(payment.paymentIntentId)
             case .canceled:                break
-            case .failed(let error):       showError(error.message)
+            case .failed(let error):       showCheckoutFailed(error)
             }
         }
     }
 }
 ```
 
-In UIKit, present `LynqCheckoutViewController(checkout:onCompletion:)` modally.
+Using UIKit? Present `LynqCheckoutViewController` instead.
 
-Fulfil orders from your verified webhook, not from the result in the app.
+Two rules keep payments safe:
 
-## Open the sheet faster
+- **Never put your secret key in the app.** It needs only the publishable key, `pk_…`.
+- **Ship the order after the webhook, not after this result.** [Verify the webhook](https://docs.lynq.am/build/webhooks) on your server.
 
-Load the form in the background where the customer is about to pay, such as the
-cart. Use the same key, locale and appearance as the checkout itself.
+The [integration guide](https://docs.lynq.am/build/ios-sdk) covers results and errors, preloading, appearance and test cards.
 
-```swift
-.task { LynqCheckout.preload(publicKey: "pk_test_…") }
-```
+## Selling digital goods
 
-This creates no payment. A loaded form is used once, so call it again after a
-checkout closes. If you skip it, the sheet loads the form when it opens.
-
-## When the checkout cannot start
-
-If the form cannot be loaded, the sheet closes and you get `.failed` with
-`CHECKOUT_TIMEOUT`; show your own message. If the form loads but cannot take a
-payment, it tells the customer, and you get `.failed` when they close it. Check
-`error.retryable` before offering to try again.
-
-## Options
-
-- `locale`: `.auto` (default, follows the device), `.hy`, `.ru` or `.en`.
-- `appearance`: `theme`, `labels`, `colorPrimary`, `colorBackground`,
-  `colorText`, `colorBorder`, `colorDanger` and `borderRadius`, the same as
-  Lynq.js. An invalid entry is ignored; with a test key the SDK logs why.
-
-## Demo app
-
-`Example/` holds a demo shop app and the small server it gets payment intents
-from.
-
-1. Copy `Example/.env.example` to `Example/.env` and fill in your test-mode keys.
-2. Run `node Example/server.mjs`.
-3. Open `Example/LynqDemo.xcodeproj` and run it on an iPhone simulator.
-
-To run it on an iPhone on the same Wi-Fi:
-
-1. Set `HOST=0.0.0.0` in `Example/.env` and restart the server.
-2. Create `Example/Local.xcconfig` with your Mac's name and your Apple team:
-
-   ```
-   DEMO_SERVER_HOST = Your-Mac.local
-   DEVELOPMENT_TEAM = ABCDE12345
-   ```
-
-3. Turn on Developer Mode on the iPhone, choose it in Xcode and run. Allow
-   Local Network access when the app asks.
-
-Test cards: any card succeeds, `4000 0000 0000 0002` is declined and
-`4000 0000 0000 9995` stays processing.
+Apple generally requires In-App Purchase for digital content used inside your app. Use Lynq for physical goods and for services used outside it. See Apple's [review guidelines](https://developer.apple.com/app-store/review/guidelines/#payments).
 
 ## Help
 
-Questions or bugs: [support@lynq.am](mailto:support@lynq.am). Report security problems
-there too, not in a public issue.
+Email [support@lynq.am](mailto:support@lynq.am). To report a security problem, see [SECURITY.md](SECURITY.md).
 
 ## License
 
