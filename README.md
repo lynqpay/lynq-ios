@@ -97,3 +97,7 @@ To run it on an iPhone on the same Wi-Fi:
 
 Test cards: any card succeeds, `4000 0000 0000 0002` is declined and
 `4000 0000 0000 9995` stays processing.
+
+## License
+
+[MIT](LICENSE)
